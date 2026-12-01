@@ -212,7 +212,7 @@ function serviceHarness({ week = "next", invalid = null, providerFailure = null,
     "./storage": { readTrainingContext: async () => c },
     "./closeout-storage": { reviewSelection: async () => ({ period: { startsOn: "2026-10-19" } }) },
     "./review-storage": {
-      readApplicableReview: async () => null,
+      readApplicableReview: async () => ({ startsOn: week === "next" ? "2026-10-26" : "2026-10-19", nextWeek: { direction: "maintain", volumeChangePercent: 0, maxQualitySessions: 2 } }),
       reviewInputs: async () => ({ metrics: null, closeout: null }),
     },
     "@/lib/garmin/read-running-summary": { readRunningSummary: async () => current },
@@ -244,7 +244,7 @@ test("real service and preview share protected-date limits, structured output an
     assert.equal(h.calls.prompt.text.format.strict, true);
     const input = JSON.parse(h.calls.prompt.input[0].content);
     assert.equal(input.weeklyFeedback[0].memo, "Synthetic feedback");
-    assert.equal(input.weeklyReview, null);
+    assert.equal(input.weeklyReview.startsOn, week === "next" ? "2026-10-26" : "2026-10-19");
     assert.equal(preview.limits.maxWeekKm, h.calls.policy.maxWeekKm);
     assert.equal(preview.limits.maxRunKm, h.calls.policy.maxRunKm);
     assert.equal(preview.limits.maxHardSessions, h.calls.policy.maxHardSessions);

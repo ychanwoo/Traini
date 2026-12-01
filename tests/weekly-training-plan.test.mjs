@@ -386,6 +386,7 @@ test("generation validates authentication, origin and bounded input before any i
   for (const [request, status] of [
     [req({ week: "current" }, { origin: "https://evil.test" }), 403],
     [req({ week: "previous" }), 400],
+    [req({ week: "current", startsOn: "Monday" }), 400],
     [req({ week: "current", userId: "attacker" }), 400],
     [req({ week: "current", junk: "a".repeat(3000) }), 413],
   ])
@@ -458,7 +459,8 @@ test("pipeline reuses an existing plan and does not call AI; failed generation n
         }),
       },
       "./prescription": { refinePrescription: (_c, policy) => ({ policy }) },
-      "./review-storage": { readApplicableReview: async () => null },
+      "@/lib/garmin/running-summary": running,
+      "./review-storage": { readApplicableReview: async () => ({ startsOn: "2026-10-05" }) },
       "./weekly-review": { applyReviewPolicy: (policy) => policy },
       "./weekly-plan": plans,
     });
@@ -483,7 +485,7 @@ test("input changes and concurrent reservations stop before AI; invalid output c
     },
     failGeneration: async () => {},
   };
-  const service = () =>
+  const service = (review = { startsOn: "2026-10-05" }) =>
     load("lib/training/plan-service.ts", {
       "server-only": {},
       "@/scripts/lib/chatgpt-inference.mjs": {
@@ -519,10 +521,17 @@ test("input changes and concurrent reservations stop before AI; invalid output c
         }),
       },
       "./prescription": { refinePrescription: (_c, policy) => ({ policy }) },
-      "./review-storage": { readApplicableReview: async () => null },
+      "@/lib/garmin/running-summary": running,
+      "./review-storage": { readApplicableReview: async () => review },
       "./weekly-review": { applyReviewPolicy: (policy) => policy },
       "./weekly-plan": plans,
     });
+  for (const review of [null, { startsOn: "2026-09-28" }]) {
+    await assert.rejects(service(review).generatePlan("owner", "current"), /review_required/);
+    assert.equal(calls, 0);
+    assert.equal(saves, 0);
+  }
+  reads = 0;
   await assert.rejects(
     service().generatePlan("owner", "current"),
     /input_changed/,

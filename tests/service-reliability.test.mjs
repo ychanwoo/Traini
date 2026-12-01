@@ -135,6 +135,7 @@ function planService({
   unknown = false,
   readError = false,
   providerError = null,
+  reviewChanged = false,
 } = {}) {
   let committed = false,
     calls = 0,
@@ -164,7 +165,10 @@ function planService({
     "./storage": {
       readTrainingContext: async () => ({ timezone: "America/Los_Angeles" }),
     },
-    "./review-storage": { readApplicableReview: async () => null },
+    "@/lib/garmin/running-summary": load("lib/garmin/running-summary.ts"),
+    "./review-storage": { readApplicableReview: async () => ({
+      id: "review", startsOn: "2026-10-12", revision: calls && reviewChanged ? "new" : "original",
+    }) },
     "./weekly-review": { applyReviewPolicy: (p) => p },
     "./prescription-storage": {
       readPrescriptionEvidence: async () => ({
@@ -195,6 +199,11 @@ function planService({
     counts: () => ({ calls, failures }),
   };
 }
+test("a review replaced during inference invalidates the pending plan", async () => {
+  const service = planService({ reviewChanged: true });
+  await assert.rejects(service.run(), /input_changed/);
+  assert.deepEqual(service.counts(), { calls: 1, failures: 1 });
+});
 test("a committed plan with a lost save response is read back without new inference", async () => {
   const s = planService({ lost: true });
   assert.equal((await s.run()).plan.id, "saved");
