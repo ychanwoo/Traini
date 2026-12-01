@@ -103,34 +103,35 @@ export function coachingScenarios(tab, viewport, base = "http://127.0.0.1:3027")
     async todayWorkflow({ sunday = false } = {}) {
       await reset("/today");
       const flow=p.getByRole("navigation",{name:"오늘 탭 사용 순서",exact:true});
-      assert.equal(await flow.getByRole("link").count(),4);
+      await flow.getByRole("link").first().waitFor();
+      assert.equal(await flow.getByRole("link").count(),3);
       const order=await p.evaluate(()=>Array.from(document.querySelectorAll('[id^="today-"]')).map(e=>e.id));
-      assert.equal(order.join(","),"today-import,today-session,today-review,today-next");
-      const session=p.getByRole("region",{name:"오늘 훈련 단계",exact:true});
-      const current=p.getByRole("region",{name:"이번 주 계획 관리",exact:true});
-      const next=p.getByRole("region",{name:"다음 주 계획 관리",exact:true});
-      await current.getByText("이번 주 계획 조정 열기",{exact:true}).click();
-      await show(current,"새로 반영할 변경사항이 없어요. 저장된 계획을 따르면 돼요.");
-      assert.equal(await current.getByRole("button").count(),0);
+      assert.equal(order.join(","),"today-session,today-import,today-review,today-next");
+      const session=p.getByRole("region",{name:"오늘 훈련",exact:true});
+      const week=sunday ? "다음 주" : "이번 주";
+      const target=p.getByRole("region",{name:week+" 계획 관리",exact:true});
+      await target.getByText(week+" 계획 조정 열기",{exact:true}).click();
+      await show(target,"새로 반영할 변경사항이 없어요. 저장된 계획을 따르면 돼요.");
+      assert.equal(await target.getByRole("button").count(),0);
       await scenario("empty");
-      await show(current,"이번 주 남은 훈련 계획 만들기");
-      if (sunday) await show(next,"다음 주 계획 만들기");
-      else assert.equal(await next.count(),0);
+      const create=target.getByRole("button",{name:/만들기/});
+      await create.waitFor();
+      assert.equal(await create.isEnabled(),false);
       await scenario("plan-generating");
-      await current.getByRole("button",{name:"훈련계획 생성 중…",exact:true}).waitFor({state:"visible"});
-      assert.equal(await current.getByRole("button").isEnabled(),false);
+      const pending=target.getByRole("button",{name:"훈련계획 생성 중…",exact:true});
+      await pending.waitFor(); assert.equal(await pending.isEnabled(),false);
       await scenario("plan-adjustment-invalid");
-      // Session presentation contains no generation button; adjustment has its own card.
-      assert.equal(await session.locator('section.card').first().getByRole("button",{name:/다시 조정|계획 만들기/}).count(),0);
-      for(const [region,week,name] of [[current,"current","이번 주 남은 훈련 다시 조정"],...(sunday ? [[next,"next","다음 주 계획 다시 조정"]] : [])]) {
-        await region.getByText(`${week === "current" ? "이번 주" : "다음 주"} 계획 조정 열기`,{exact:true}).click();
-        await region.getByRole("button",{name,exact:true}).click();
-        await region.getByRole("alert").waitFor({state:"visible"});
-        await show(region,/기존 계획은 유지/);
+      assert.equal(await session.getByRole("button",{name:/다시 조정|계획 만들기/}).count(),0);
+      await target.getByText(week+" 계획 조정 열기",{exact:true}).click();
+      const adjust=target.getByRole("button",{name:/다시 조정/});
+      if (sunday) assert.equal(await adjust.isEnabled(),false);
+      else {
+        await adjust.click();
+        await show(target,/기존 계획은 유지/);
       }
       await show(session,"이지런");
       const counts=await diagnostic();
-      assert.deepEqual(counts.planGenerationRequests,sunday ? [{week:"current"},{week:"next"}] : [{week:"current"}]);
+      assert.deepEqual(counts.planGenerationRequests,sunday ? [] : [{week:"current",startsOn:"2026-10-12"}]);
     },
     async compactSchedule() {
       await reset();
@@ -247,7 +248,7 @@ export function coachingScenarios(tab, viewport, base = "http://127.0.0.1:3027")
       const close = card.getByRole("button",{name:"주간 마감 확인",exact:true});
       assert.equal(await close.isEnabled(),false);
       await card.getByRole("checkbox").check();await close.click();
-      await show(card,"이 주의 기록으로 마감을 확인했어요. 리뷰와 계획 생성은 각각 직접 실행해 주세요.");
+      await show(card,"이 주의 기록으로 마감을 확인했어요. 3단계에서 계획을 만들 수 있어요.");
       await show(review(),/아직 저장된 AI 리뷰가 없어/);
       assert.equal((await diagnostic()).closeoutRequests.length,1);
       await tab.reload();
@@ -258,7 +259,7 @@ export function coachingScenarios(tab, viewport, base = "http://127.0.0.1:3027")
       await scenario("closeout-stale");
       await show(card,/마감 이후 기록·목표·피드백이 바뀌었어요/);
       await show(review(),/일요일 마감 이후 기록이 바뀌었어요/);
-      assert.equal(await review().getByRole("button",{name:"주간 리뷰 생성",exact:true}).isEnabled(),false);
+      assert.equal(await review().getByRole("button",{name:"주간 리뷰 생성",exact:true}).isEnabled(),true);
       await card.getByRole("checkbox").check();
       await card.getByRole("button",{name:"주간 마감 갱신",exact:true}).click();
       // Leave stale scenario after the explicit POST so subsequent GETs do not invent another edit.

@@ -27,8 +27,8 @@ async function setup(page, instant) {
 async function assertFlow(page, state, sunday) {
   const target = page.locator('#today-next');
   await expect(target.getByRole('region', { name: sunday ? '다음 주 계획 관리' : '이번 주 계획 관리', exact: true })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: '오늘 탭 사용 순서' }).getByRole('link')).toHaveCount(4);
-  await expect(page.getByRole('region', { name: '이번 주 계획 관리', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('navigation', { name: '오늘 탭 사용 순서' }).getByRole('link')).toHaveCount(3);
+  await expect(page.getByRole('region', { name: '이번 주 계획 관리', exact: true })).toHaveCount(sunday ? 0 : 1);
   await expect(page.getByRole('region', { name: '다음 주 계획 관리', exact: true })).toHaveCount(sunday ? 1 : 0);
   await expect.poll(() => state.imports.at(-1)).toBe(sunday ? 'current' : 'previous');
   expect(state.errors).toEqual([]);

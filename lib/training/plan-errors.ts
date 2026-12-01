@@ -1,4 +1,5 @@
 export const planErrorMessages: Record<string, string> = {
+  review_required: "계획 직전 주의 최신 리뷰가 필요해요. 2단계에서 리뷰를 생성해 주세요.",
   closeout_changed: "마감 이후 기록·피드백이 바뀌었어요. 주간 마감을 갱신한 뒤 계획을 확인해 주세요.",
   local_runtime:
     "ChatGPT 구독 기반 생성은 연결을 설정한 Mac에서 Traini 서버를 실행해야 사용할 수 있어요.",

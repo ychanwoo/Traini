@@ -23,7 +23,20 @@ const painLabels: Record<string, string> = {
   pain: "통증",
 };
 const EVENT = "traini:plan-changed";
-export function WeeklyReviewCard({ compact = false, initialWeek, closeoutRevision, onReviewSaved }: { compact?: boolean; initialWeek?: string; closeoutRevision?: string; onReviewSaved?: () => void }) {
+type WeeklyReviewProps = {
+  compact?: boolean;
+  initialWeek?: string;
+  closeoutRevision?: string;
+  requiredWeek?: string;
+  timezone?: string;
+  sunday?: boolean;
+  onReviewSaved?: () => void;
+  onReadyChange?: (ready: "pending" | "reviewed" | "complete") => void;
+};
+export function WeeklyReviewCard({
+  compact = false, initialWeek, closeoutRevision, onReviewSaved,
+  requiredWeek, timezone, sunday, onReadyChange,
+}: WeeklyReviewProps) {
   const [start, setStart] = useState<string | undefined>(initialWeek),
     [data, setData] = useState<ReviewState | null>(null),
     [error, setError] = useState<string | null>(null),
@@ -40,13 +53,16 @@ export function WeeklyReviewCard({ compact = false, initialWeek, closeoutRevisio
     if (inFlight.current) return;
     const c = read.current.start();
     if (!c) return;
+    setLoading(true);
     try {
       const body = await requestJson<ReviewState>(
         `/api/training/review${start ? `?start=${start}` : ""}`,
         { signal: c.signal },
       );
       if (!c.signal.aborted) {
-        if ((start && body.period.startsOn !== start) ||
+        if ((timezone && body.period.timezone !== timezone) ||
+            (requiredWeek && body.latestStartsOn !== requiredWeek) ||
+            (start && body.period.startsOn !== start) ||
             (requiredCloseout.current && body.closeout?.revision !== requiredCloseout.current) ||
             (body.weeklyFeedback?.version ?? 0) < expectedNoteVersion)
           throw new Error("이 주의 최신 기록을 확인하지 못했어요. 다시 확인해 주세요.");
@@ -65,7 +81,7 @@ export function WeeklyReviewCard({ compact = false, initialWeek, closeoutRevisio
     } finally {
       read.current.finish(c);
     }
-  }, [start, expectedNoteVersion]);
+  }, [start, expectedNoteVersion, timezone, requiredWeek]);
   const generating = !!data?.generating;
   useEffect(() => {
     const reads = read.current;
@@ -74,7 +90,10 @@ export function WeeklyReviewCard({ compact = false, initialWeek, closeoutRevisio
       if (active) void refresh();
     });
     const timer = setInterval(() => void refresh(), generating ? 2000 : 60000);
-    const listener = () => void refresh();
+    const listener = () => {
+      reads.abort();
+      void refresh();
+    };
     window.addEventListener("focus", listener);
     window.addEventListener(EVENT, listener);
     window.addEventListener(IMPORT_FINISHED_EVENT, listener);
@@ -89,8 +108,13 @@ export function WeeklyReviewCard({ compact = false, initialWeek, closeoutRevisio
   }, [refresh, generating]);
   useEffect(() => () => action.current?.abort(), []);
   const awaitingNote = expectedNoteVersion > (data?.weeklyFeedback?.version ?? 0);
+  const ready = !!(data?.review?.fresh && data.period.startsOn === requiredWeek &&
+    data.latestStartsOn === requiredWeek && data.period.timezone === timezone &&
+    !loading && !readError && !busy && !generating && !awaitingNote && !weeklyNoteEditing);
+  const stage = !ready ? "pending" : sunday && !data?.closeout?.fresh ? "reviewed" : "complete";
+  useEffect(() => { onReadyChange?.(stage); }, [onReadyChange, stage]);
   async function generate() {
-    if (inFlight.current || !data || awaitingNote || weeklyNoteEditing) return;
+    if (loading || readError || inFlight.current || !data || awaitingNote || weeklyNoteEditing) return;
     inFlight.current = true;
     read.current.abort();
     setBusy(true);
@@ -107,7 +131,6 @@ export function WeeklyReviewCard({ compact = false, initialWeek, closeoutRevisio
       if (!c.signal.aborted) {
         setData(body);
         onReviewSaved?.();
-        window.dispatchEvent(new Event(EVENT));
       }
     } catch (e) {
       if (!c.signal.aborted)
@@ -120,7 +143,6 @@ export function WeeklyReviewCard({ compact = false, initialWeek, closeoutRevisio
       inFlight.current = false;
       if (!c.signal.aborted) {
         setBusy(false);
-        void refresh();
         window.dispatchEvent(new Event(EVENT));
       }
     }
@@ -146,7 +168,7 @@ export function WeeklyReviewCard({ compact = false, initialWeek, closeoutRevisio
           <select
             aria-label="리뷰 주간 선택"
             value={data.period.startsOn}
-            disabled={busy || generating || awaitingNote}
+            disabled={busy || generating || awaitingNote || weeklyNoteEditing}
             onChange={(e) => {
               read.current.abort();
               setExpectedNoteVersion(0);
@@ -170,7 +192,7 @@ export function WeeklyReviewCard({ compact = false, initialWeek, closeoutRevisio
       <div aria-live="polite">
         {loading && (
           <p role="status" className={styles.note}>
-            완료·마감된 주의 계획과 러닝 기록을 확인하고 있어요.
+            검토할 주의 계획과 러닝 기록을 확인하고 있어요.
           </p>
         )}
         {displayError && (
@@ -179,7 +201,7 @@ export function WeeklyReviewCard({ compact = false, initialWeek, closeoutRevisio
           </p>
         )}
         {awaitingNote && !readError && <p role="status" className={styles.note}>저장한 피드백을 확인하고 있어요.</p>}
-        {((!data && !loading) || (awaitingNote && readError)) && (
+        {((!data && !loading) || readError) && (
           <button className={styles.planAction} onClick={() => void refresh()}>
             다시 확인
           </button>
@@ -385,15 +407,14 @@ export function WeeklyReviewCard({ compact = false, initialWeek, closeoutRevisio
               {reviewErrorMessage(data.generationError)}
             </p>
           )}
-        {data?.closeout && !data.closeout.fresh && <p className={styles.error}>일요일 마감 이후 기록이 바뀌었어요. 주간 마감을 갱신한 뒤 리뷰를 생성해 주세요.</p>}
+        {data?.closeout && !data.closeout.fresh && <p className={styles.error}>일요일 마감 이후 기록이 바뀌었어요. 최신 리뷰를 확인한 뒤 다시 마감해 주세요.</p>}
         {data && (!review || !review.fresh) && (
           <button
             type="button"
             className={styles.planAction}
             disabled={
-              busy || awaitingNote ||
+              busy || loading || !!readError || awaitingNote ||
               generating || weeklyNoteEditing ||
-              (data.closeout !== null && data.closeout !== undefined && !data.closeout.fresh) ||
               (!metrics?.hasPlan && !metrics?.activityCount)
             }
             onClick={() => void generate()}

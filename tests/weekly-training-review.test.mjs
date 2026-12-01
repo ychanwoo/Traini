@@ -557,7 +557,7 @@ test("plan generation passes the fresh review and reduced server policy to infer
   );
   const applied = {
     id: id(90),
-    startsOn: "2026-10-05",
+    startsOn: "2026-10-12",
     revision: rev,
     summary: "실측 부하에 따른 조정",
     nextWeek: {
@@ -577,6 +577,7 @@ test("plan generation passes the fresh review and reduced server policy to infer
     },
     "./prescription": { refinePrescription: (_c, policy) => ({ policy }) },
     "server-only": {},
+    "@/lib/garmin/running-summary": running,
     "./review-storage": { readApplicableReview: async () => applied },
     "./weekly-review": reviews,
     "./storage": { readTrainingContext: async () => ctx },

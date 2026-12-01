@@ -17,12 +17,13 @@ export async function POST(request: Request) {
   try {
     const body = await readMutation(request);
     if (
-      Object.keys(body).length !== 1 ||
+      Object.keys(body).some(key => key !== "week" && key !== "startsOn") ||
+      (body.startsOn !== undefined && (typeof body.startsOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.startsOn))) ||
       !["current", "next"].includes(body.week as string)
     )
       throw new RequestInputError(400, "이번 주 또는 다음 주를 선택해 주세요.");
     return Response.json(
-      await generatePlan(access.userId, body.week as "current" | "next"),
+      await generatePlan(access.userId, body.week as "current" | "next", body.startsOn as string | undefined),
       { headers },
     );
   } catch (error) {
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
       },
       {
         status:
-          code === "busy" || code === "closeout_changed"
+          ["busy", "closeout_changed", "review_required", "input_changed"].includes(code)
             ? 409
             : code === "limited"
               ? 429

@@ -5,7 +5,8 @@ import { requestJson, ReadRequestGate } from "@/lib/http/client-request";
 import { IMPORT_FINISHED_EVENT } from "@/lib/garmin/collection";
 import type { CloseoutState } from "@/lib/training/week-closeout";
 import styles from "./training.module.css";
-export function WeeklyCloseoutCard({ onStart, onFinish }: {
+export function WeeklyCloseoutCard({ onStart, onFinish, reviewReady = true }: {
+  reviewReady?: boolean;
   onStart?: () => void;
   onFinish?: (week?: string, revision?: string) => void;
 } = {}) {
@@ -61,7 +62,7 @@ export function WeeklyCloseoutCard({ onStart, onFinish }: {
     };
   }, [refresh]);
   async function close() {
-    if (!data || !confirmed || inFlight.current) return;
+    if (!reviewReady || !data || !confirmed || inFlight.current) return;
     inFlight.current = true;
     read.current.abort();
     onStart?.();
@@ -69,7 +70,7 @@ export function WeeklyCloseoutCard({ onStart, onFinish }: {
     setError(null);
     const c = new AbortController();
     action.current = c;
-    let confirmedWeek: string | undefined = data.startsOn;
+    let confirmedWeek: string | undefined;
     try {
       const next = await requestJson<CloseoutState>("/api/training/closeout", {
         method: "POST",
@@ -81,6 +82,7 @@ export function WeeklyCloseoutCard({ onStart, onFinish }: {
         signal: c.signal,
       });
       if (!c.signal.aborted) {
+        if (next.closeout?.fresh && next.startsOn === data.startsOn) confirmedWeek = next.startsOn;
         setData(next);
         setConfirmed(false);
         window.dispatchEvent(new Event("traini:plan-changed"));
@@ -91,7 +93,7 @@ export function WeeklyCloseoutCard({ onStart, onFinish }: {
         try {
           const latest = await requestJson<CloseoutState>("/api/training/closeout", { signal: c.signal });
           if (!c.signal.aborted) setData(latest);
-          if (!latest.closeout?.fresh || latest.startsOn !== data.startsOn) confirmedWeek = undefined;
+          if (latest.closeout?.fresh && latest.startsOn === data.startsOn) confirmedWeek = latest.startsOn;
         } catch {
           // Keep the review gated until the selected week can be verified.
         }
@@ -155,7 +157,7 @@ export function WeeklyCloseoutCard({ onStart, onFinish }: {
           {!!data.incompleteActivities && <p className={styles.error}>거리·시간 누락 기록 {data.incompleteActivities}개</p>}
           <p className={styles.closeoutGuide}>
             {data.early
-              ? "마지막 러닝을 가져온 뒤 마감해 주세요."
+              ? "이번 주 리뷰를 저장한 뒤 마감해 주세요."
               : "지난주 리뷰는 마감 없이도 만들 수 있어요."}
           </p>
           <Link className={styles.link} href="/garmin-connect">
@@ -165,7 +167,7 @@ export function WeeklyCloseoutCard({ onStart, onFinish }: {
             <p className={styles.note}>
               이 주의 기록으로 마감을 확인했어요.{" "}
               <br />
-              리뷰와 계획 생성은 각각 직접 실행해 주세요.
+              3단계에서 계획을 만들 수 있어요.
             </p>
           ) : (
             <>
@@ -179,7 +181,7 @@ export function WeeklyCloseoutCard({ onStart, onFinish }: {
                 <input
                   type="checkbox"
                   checked={confirmed}
-                  disabled={busy}
+                  disabled={busy || !reviewReady}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />{" "}
                 이 주의 훈련을 마쳤고 현재 기록을 확인했어요.
@@ -187,7 +189,7 @@ export function WeeklyCloseoutCard({ onStart, onFinish }: {
               <button
                 type="button"
                 className={styles.planAction}
-                disabled={!confirmed || busy}
+                disabled={!confirmed || busy || !reviewReady}
                 onClick={() => void close()}
               >
                 {busy

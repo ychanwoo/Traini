@@ -1,4 +1,5 @@
 import "server-only";
+import { addCalendarDays } from "@/lib/garmin/running-summary";
 import { readPrescriptionEvidence } from "./prescription-storage";
 import { refinePrescription } from "./prescription";
 import { readApplicableReview } from "./review-storage";
@@ -14,6 +15,7 @@ import {
   generationState,
 } from "./plan-storage";
 import {
+  planPeriod,
   planPolicy,
   accountCurrentWeek,
   finalizePlanPolicy,
@@ -23,20 +25,21 @@ import {
   PlanError,
   type PlanWeek,
 } from "./weekly-plan";
-export async function generatePlan(userId: string, week: PlanWeek) {
+export async function generatePlan(userId: string, week: PlanWeek, expectedStart?: string) {
   // Revision around the multi-query read prevents a mixed goal/activity snapshot.
   const before = await revision(userId);
   const existing = await readPlan(userId, week);
+  if (expectedStart && existing.period.start !== expectedStart) throw new PlanError("input_changed");
   if (existing.plan && !existing.inputsChanged) return existing;
   const evidence = await readPrescriptionEvidence(userId, week);
   const context = await readTrainingContext(
     userId, new Date(), evidence.closedWeekStart,
   );
   const review = await readApplicableReview(userId, context.timezone, week);
-  let policy = applyReviewPolicy(
-    planPolicy(context, week, evidence.current),
-    review,
-  );
+  const base = planPolicy(context, week, evidence.current);
+  if (expectedStart && base.start !== expectedStart) throw new PlanError("input_changed");
+  if (!review || review.startsOn !== addCalendarDays(base.start, -7)) throw new PlanError("review_required");
+  let policy = applyReviewPolicy(base, review);
   policy = refinePrescription(
     context,
     policy,
@@ -64,6 +67,11 @@ export async function generatePlan(userId: string, week: PlanWeek) {
       },
     );
     const content = validatePlan(result.content, policy);
+    const latest = await readApplicableReview(userId, context.timezone, week);
+    if (!latest || latest.id !== review.id || latest.revision !== review.revision || latest.startsOn !== review.startsOn)
+      throw new PlanError("input_changed");
+    if (expectedStart && planPeriod(context.timezone, week).start !== expectedStart)
+      throw new PlanError("input_changed");
     saveAttempted = true;
     await savePlan(
       claim.requestId,

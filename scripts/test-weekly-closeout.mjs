@@ -186,14 +186,16 @@ try {
       .select("*")
       .single(),
   );
-  if (before.early)
-    await assert.rejects(reviews.reviewInputs(uid, start), /review_period/);
+  assert.equal((await reviews.reviewInputs(uid, start)).period.startsOn, start);
   const ready = await closeouts.readCloseout(uid);
   assert.equal(ready.unconfirmed, 1);
   await assert.rejects(
     closeouts.closeWeek(uid, start, before.revision),
     /closeout_changed/,
   );
+  await assert.rejects(closeouts.closeWeek(uid, start, ready.revision), /review_required/);
+  const reviewed = await service.generateReview(uid, start);
+  assert.equal(reviewed.review.fresh, true);
   const emptyQuota = check(
     await db.rpc("training_generation_status", { p_user_id: uid }),
   );
@@ -264,8 +266,6 @@ try {
     check(await db.rpc("training_generation_status", { p_user_id: uid })).quota,
     emptyQuota.quota,
   );
-  const reviewed = await service.generateReview(uid, start);
-  assert.equal(reviewed.review.fresh, true);
   const applicable = await reviews.readApplicableReview(uid, zone, planWeek);
   assert.equal(applicable.id, reviewed.review.id);
   assert.equal(applicable.revision, reviewed.review.revision);
@@ -293,6 +293,14 @@ try {
   assert.equal(planned.plan.review.id, reviewed.review.id);
   assert.equal(planned.plan.review.revision, reviewed.review.revision);
   assert.ok(planned.plan.workouts.every((w) => w.kind === "rest"));
+  async function refreshReviewForCloseout(status) {
+    await assert.rejects(closeouts.closeWeek(uid, start, status.revision), /review_required/);
+    // Advance only completed requests for this disposable owner past the cooldown.
+    check(await db.from("training_generation_requests")
+      .update({ started_at: new Date(Date.now() - 120000).toISOString() })
+      .eq("user_id", uid).eq("state", "completed"));
+    assert.equal((await service.generateReview(uid, start)).review.fresh, true);
+  }
   const planBeforeLateData = JSON.stringify(planned.plan.workouts);
   check(
     await db
@@ -300,12 +308,8 @@ try {
       .insert(makeActivity(899999, running.addCalendarDays(start, 5))),
   );
   assert.equal((await closeouts.readCloseout(uid)).closeout.fresh, false);
-  if (before.early)
-    await assert.rejects(
-      service.generateReview(uid, start),
-      /closeout_changed/,
-    );
   const afterLateImport = await closeouts.readCloseout(uid);
+  await refreshReviewForCloseout(afterLateImport);
   await closeouts.closeWeek(uid, start, afterLateImport.revision);
   assert.equal((await closeouts.readCloseout(uid)).closeout.fresh, true);
   const savedNext = await loader("lib/training/plan-storage.ts").readPlan(
@@ -337,10 +341,6 @@ try {
   assert.equal(await reviews.readApplicableReview(uid, zone, "next"), null);
   const used = inference;
   if (before.early) {
-    await assert.rejects(
-      service.generateReview(uid, start),
-      /closeout_changed/,
-    );
     await assert.rejects(plans.generatePlan(uid, "next"), /closeout_changed/);
   }
   assert.equal(inference, used);
@@ -353,6 +353,7 @@ try {
     ),
     /closeout_period/,
   );
+  await refreshReviewForCloseout(updated);
   await closeouts.closeWeek(uid, start, updated.revision);
   assert.equal((await closeouts.readCloseout(uid)).closeout.fresh, true);
   assert.notEqual(

@@ -12,7 +12,7 @@ function render(week, overrides = {}) {
     "./training.module.css":{default:{}},"./today-workflow.module.css":{default:{}},
     "next/link":{default:({children,href})=>createElement("a",{href},children)},
   });
-  return renderToStaticMarkup(createElement(load("components/training/plan-management.tsx").PlanManagement,{week}));
+  return renderToStaticMarkup(createElement(load("components/training/plan-management.tsx").PlanManagement,{week,reviewReady:true}));
 }
 test("existing plans are optional and unchanged inputs never invite unnecessary generation",()=>{
   const html=render("current");
@@ -29,7 +29,7 @@ test("initial creation and adjustments identify their target week and date range
   assert.match(render("next",{data:{inputsChanged:true}}),/다음 주 계획 다시 조정/);
 });
 test("loading, authorization/read failure, pending and failed generation remain visible",()=>{
-  assert.match(render("current",{data:null,loading:true}),/저장된 계획을 확인/);
+  assert.match(render("current",{data:null,loading:true}),/계획 주간을 확인/);
   const failedRead=render("current",{data:null,error:"로그인 상태 확인 필요"});
   assert.match(failedRead,/role="alert"/);assert.match(failedRead,/다시 확인/);
   for(const state of [{busy:true},{data:{generating:true}}]) {

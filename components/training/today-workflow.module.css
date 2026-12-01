@@ -1,5 +1,5 @@
 .guide { margin:18px 0 22px; padding:12px 0; border-block:1px solid #eee9f0; }
-.steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:0; margin:0; list-style:none; }
+.steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:0; margin:0; list-style:none; }
 .steps a { display:flex; flex-direction:column; gap:5px; color:#756e7c; font-size:10px; line-height:16px; text-decoration:none; }
 .steps span { color:#6b21a8; font-family:"JetBrains Mono",monospace; font-size:10px; }
 .group { margin-top:24px; scroll-margin-top:20px; min-width:0; }
@@ -16,7 +16,7 @@
 
 /* Today uses a restrained editorial palette; shared screens retain their theme. */
 .surface { --coach-ink:#302a34; --coach-muted:#62586a; --coach-accent:#6b21a8; --coach-line:#e5dfea; color:var(--coach-ink); }
-.surface .guide { border-color:var(--coach-line); padding:4px 0; margin-bottom:24px; }
+.surface .guide { border-color:var(--coach-line); padding:14px 0 4px; margin-bottom:24px; }
 .surface .steps a { min-height:52px; justify-content:center; gap:2px; color:var(--coach-ink); font-size:12px; line-height:18px; }
 .surface .steps span { color:var(--coach-accent); font-size:11px; }
 .surface .group { margin-top:32px; }

@@ -67,7 +67,7 @@ function Schedule({ week }: { week?: Props["scheduleWeek"] }) {
 
 function Today() {
   return <div className="app-frame"><Topbar back /><main className="page today-page pt-4">
-    <section className="mt-6"><h1 className="text-xl font-semibold">오늘의 훈련</h1><p className="mt-1 text-sm text-[#756e7c]">목표와 러닝 기록을 바탕으로 준비한 계획을 확인해요.</p></section>
+    <section className="mt-6"><h1 className="text-xl font-semibold">오늘의 훈련</h1></section>
     <TodayWorkflow />
   </main></div>;
 }

@@ -23,7 +23,7 @@ export async function readPrescriptionEvidence(
     userId,
     timezone,
     undefined,
-    week === "next",
+    week === "next" ? "closed" : "previous",
   );
   const previous = await reviewInputs(userId, period.startsOn);
   if (previous.closeout && !previous.closeout.fresh)

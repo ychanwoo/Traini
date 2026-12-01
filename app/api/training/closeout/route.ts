@@ -37,19 +37,19 @@ async function handle(request: Request, mutate: boolean) {
     const code = e instanceof Error ? e.message : "closeout_storage";
     return Response.json(
       {
-        error:
+        error: code === "review_required" ? "해당 주의 최신 리뷰를 먼저 저장해 주세요." :
           code === "closeout_changed"
             ? "기록이 바뀌었어요. 최신 상태를 확인한 뒤 다시 마감해 주세요."
             : code === "closeout_period"
               ? "마감 가능한 주가 바뀌었어요. 날짜를 다시 확인해 주세요."
               : "주간 마감 상태를 확인하지 못했어요. 저장 여부를 먼저 확인해 주세요.",
-        code: ["closeout_changed", "closeout_period"].includes(code)
+        code: ["closeout_changed", "closeout_period", "review_required"].includes(code)
           ? code
           : "closeout_storage",
       },
       {
         status:
-          code === "closeout_changed" || code === "closeout_period" ? 409 : 503,
+          ["closeout_changed", "closeout_period", "review_required"].includes(code) ? 409 : 503,
         headers,
       },
     );

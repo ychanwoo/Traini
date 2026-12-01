@@ -116,7 +116,7 @@ export function useWeeklyPlan(week: PlanWeek | "previous", expectedStart?: strin
     try {
       if (kind === "generate") {
         const result = await request<PlanState>("generate", controller.signal, {
-          week,
+          week, startsOn: data?.period.start,
         });
         if (controller.signal.aborted) return false;
         if (!result.plan || result.plan.startsOn !== data?.period.start)
@@ -158,6 +158,7 @@ export function useWeeklyPlan(week: PlanWeek | "previous", expectedStart?: strin
   return {
     data,
     error: error ?? readError,
+    readError,
     loading,
     busy,
     completing,
