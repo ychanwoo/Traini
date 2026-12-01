@@ -106,7 +106,11 @@ const server = createServer(async (req, res) => {
       }
       if (url.pathname === "/api/training/review") {
         state.reviewRequests++;
-        if (req.method === "POST") state.reviewGenerationRequests++;
+        if (req.method === "POST") {
+          const { startsOn } = await jsonBody(req);
+          state.reviewGenerationRequests++;
+          state.savedReviews[startsOn] = true;
+        }
         if (state.scenario === "review-error") return send(503, {error: "테스트 리뷰 조회 실패"});
         // POST also returns a fixture; there is no provider transport in this process.
         return send(200, reviewView(state, url.searchParams.get("start"), buildCoachingFeedback));

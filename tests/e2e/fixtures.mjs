@@ -23,7 +23,7 @@ export function initialState() {
       },
     };
   }
-  return { weeklyNotes:{}, weeklyFeedbackRequests:[], weeklyNoteOperations:[], plans, scenario: "normal", closeoutVersion: 1, closedRevision: "0".repeat(31)+"1", closed: false, closeoutStale: false, closeoutRequests: [], feedbackRequests: [], appliedRequests: [], unexpectedRequests: [], reviewGenerationRequests: 0, reviewRequests: 0, planRequests: 0, planGenerationRequests: [], inferenceRequests: 0 };
+  return { savedReviews:{}, weeklyNotes:{}, weeklyFeedbackRequests:[], weeklyNoteOperations:[], plans, scenario: "normal", closeoutVersion: 1, closedRevision: "0".repeat(31)+"1", closed: false, closeoutStale: false, closeoutRequests: [], feedbackRequests: [], appliedRequests: [], unexpectedRequests: [], reviewGenerationRequests: 0, reviewRequests: 0, planRequests: 0, planGenerationRequests: [], inferenceRequests: 0 };
 }
 export function planView(state, week) {
   const view = structuredClone(state.plans[week] ?? state.plans.current);
@@ -39,7 +39,7 @@ export function planView(state, week) {
 }
 export function reviewView(state, start, buildCoachingFeedback) {
   const shifted = state.scenario.startsWith("closeout-");
-  const latest = shifted && (state.closed || state.scenario === "closeout-monday") ? "2026-10-12" : LATEST;
+  const latest = shifted ? "2026-10-12" : LATEST;
   const selected = start || latest;
   const old = selected !== LATEST;
   const workouts = state.plans.previous.plan.workouts;
@@ -56,7 +56,7 @@ export function reviewView(state, start, buildCoachingFeedback) {
   };
   if (state.scenario === "partial") Object.assign(metrics, { distanceKnown: 4, actualKm: 28.5 });
   if (state.scenario === "empty") Object.assign(metrics, { actualKm: null, activityCount: 0, distanceKnown: 0, baselineKm: null, activities: [], sessions: [], hasPlan: false, plannedKm: null, unconfirmed: null });
-  const review = state.scenario === "empty" || selected === "2026-10-12" ? null : {
+  const review = state.scenario === "empty" || (selected === "2026-10-12" && !state.savedReviews[selected]) ? null : {
     id: old ? "review-older" : "review-latest", revision: "revision-1", fresh: state.scenario !== "stale" && (old || !workouts.some(w => w.feedback)), metrics,
     model: "fixture-model", createdAt: "2026-10-17T12:00:00Z",
     content: { summary: old ? "이전 주에는 42km를 달렸어요." : "비교 기준보다 거리가 늘었어요. 현재 상태를 확인하며 훈련량을 유지해요.",

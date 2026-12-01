@@ -40,6 +40,7 @@ export function WeeklyFeedbackForm({ startsOn, note, pending, onSaved, onEditing
       setMessage(error instanceof Error?error.message:"저장 여부를 확인해 주세요. 입력은 유지했어요.");
     } finally {lock.current=false;if(active.current) setBusy(false);}
   }
+  const dirty = rpe !== (saved?.rpe?.toString() ?? "") || memo.trim() !== (saved?.memo ?? "");
   return <section className={styles.quick} aria-label="주간 체감 강도와 메모">
     <details className={styles.disclosure}>
     <summary><span>이번 주 어땠나요? <small>선택</small></span><ChevronDown size={15} aria-hidden="true" /></summary>
@@ -56,6 +57,11 @@ export function WeeklyFeedbackForm({ startsOn, note, pending, onSaved, onEditing
           <textarea rows={2} maxLength={200} value={memo} onChange={event=>setMemo(event.target.value)} placeholder="한 주의 컨디션이나 불편했던 점을 남겨요" />
         </label>
         <button disabled={busy || (!rpe && !memo.trim() && !saved)}>{busy?"저장 중…":"주간 피드백 저장"}</button>
+        {dirty && <button type="button" onClick={() => {
+          setRpe(saved?.rpe?.toString() ?? "");
+          setMemo(saved?.memo ?? "");
+          setMessage("");
+        }}>입력 취소</button>}
       </fieldset>
     </form>
     {(note?.version??0)>(saved?.version??0) && <button type="button" className={styles.reload} onClick={()=>{setSaved(note);setRpe(note?.rpe?.toString()??"");setMemo(note?.memo??"");setMessage("");}}>저장된 내용 불러오기</button>}

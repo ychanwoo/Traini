@@ -7,7 +7,7 @@ import styles from "./training.module.css";
 import flow from "./today-workflow.module.css";
 
 /** Explicit generation controls; viewing a session never generates a plan. */
-export function PlanManagement({ week, onSaved, expectedStart }: { expectedStart?: string; week: "current" | "next"; onSaved?: (start: string) => void }) {
+export function PlanManagement({ week, onSaved, expectedStart, reviewReady, awaitingCloseout }: { awaitingCloseout?: boolean; reviewReady: boolean; expectedStart?: string; week: "current" | "next"; onSaved?: (start: string) => void }) {
   const state = useWeeklyPlan(week, expectedStart);
   const { data, loading, error, busy } = state;
   const label = week === "current" ? "이번 주" : "다음 주";
@@ -40,14 +40,14 @@ export function PlanManagement({ week, onSaved, expectedStart }: { expectedStart
           <button
             type="button"
             className={styles.planAction}
-            disabled={pending || state.completing || loading}
+            disabled={!reviewReady || !!state.readError || pending || state.completing || loading}
             onClick={async () => {
-              if (await state.generate()) onSaved?.(data.period.start);
+              if (reviewReady && await state.generate()) onSaved?.(data.period.start);
             }}
           >
             {pending ? "훈련계획 생성 중…" : action}
           </button>
-          <p className={flow.hint}>{actionHint}</p>
+          <p className={flow.hint}>{reviewReady ? actionHint : awaitingCloseout ? "리뷰가 저장됐어요. 이번 주를 마감하면 다음 주 계획을 만들 수 있어요." : "2단계에서 해당 주의 최신 리뷰를 먼저 확인해 주세요."}</p>
         </>
       )}
       <Link className={styles.link} href="/garmin-connect">
@@ -77,7 +77,7 @@ export function PlanManagement({ week, onSaved, expectedStart }: { expectedStart
           <button type="button" className={styles.planAction} disabled>{action}</button>
         )}
         {loading && !data && (
-          <p role="status" className={flow.hint}>{expectedStart ? "리뷰가 저장됐어요. 계획 주간을 확인하고 있어요." : "저장된 계획을 확인하고 있어요."}</p>
+          <p role="status" className={flow.hint}>계획 주간을 확인하고 있어요.</p>
         )}
         {error && <p className={styles.error} role="alert">{error}</p>}
         {!error && !pending && data?.generationError && (
@@ -91,7 +91,7 @@ export function PlanManagement({ week, onSaved, expectedStart }: { expectedStart
           </p>
         )}
       </div>
-      {!data && !loading && (
+      {(!data || state.readError) && !loading && (
         <button className={styles.planAction} onClick={() => void state.refresh()}>
           다시 확인
         </button>

@@ -9,7 +9,7 @@ const workflows = [
 for (const { kind, endpoint, title, action, width } of workflows) {
   test(`${kind} loading is frame-sized, blocks duplicates and releases on failure and retry`, async ({ page, request }, info) => {
     await request.post("/__test/control", { data: { scenario: "reset" } });
-    await request.post("/__test/control", { data: { scenario: "stale" } });
+    await request.post("/__test/control", { data: { scenario: kind === "plan" ? "plan-adjustment-invalid" : "stale" } });
     await page.clock.setFixedTime(new Date("2026-10-17T18:00:00Z"));
     await page.setViewportSize({ width, height: 812 });
     await page.emulateMedia({ reducedMotion: "reduce" });

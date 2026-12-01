@@ -6,6 +6,7 @@ const longUrl = 'https://example.test/training/' + 'long-unbroken-reference'.rep
 const rationale = `${guidance} 자세한 기준: ${longUrl}`;
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-17T19:00:00Z"));
   await page.route('**/*', route => {
     if (new URL(route.request().url()).origin !== 'http://127.0.0.1:3027' || route.request().method() !== 'GET') return route.abort();
     return route.continue();

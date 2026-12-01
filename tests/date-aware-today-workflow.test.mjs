@@ -38,8 +38,12 @@ function render(instant) {
   });
   return renderToStaticMarkup(React.createElement(load('components/training/today-workflow.tsx').TodayWorkflow));
 }
-test('four-step Today composition uses Sunday defaults and moves current planning to step four on weekdays',()=>{
+test('Today shows the standalone workout before three planning steps on Sunday and weekdays',()=>{
   const sunday=render('2026-11-01T20:00:00Z'), weekday=render('2026-10-29T20:00:00Z');
+  for (const html of [sunday,weekday]) {
+    assert.equal((html.match(/href="#today-/g)||[]).length,3);
+    assert.ok(html.indexOf('id="today-session"') < html.indexOf('<nav'));
+  }
   assert.match(sunday,/data-import="current"/);assert.match(sunday,/data-plan="next"/);
   assert.match(weekday,/data-import="previous"/);assert.doesNotMatch(weekday,/data-plan="next"/);
   assert.equal((weekday.match(/data-plan="current"/g)||[]).length,1);
