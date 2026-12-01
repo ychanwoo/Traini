@@ -138,7 +138,7 @@ export async function readApplicableReview(
     userId,
     timezone,
     undefined,
-    week === "next",
+    week === "next" ? "closed" : "previous",
   );
   const { data, error } = await getSupabaseAdmin()
     .from("weekly_training_reviews")

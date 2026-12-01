@@ -12,18 +12,15 @@ rest, or that symptoms resolved.
   current-week imports cover Monday through today in the configured timezone.
   The CLI default remains the previous
   completed week. Partial imports never imply that the week is closed.
-- After syncing/importing and inspecting results, record feedback or explicit
-  skips. In Today/Schedule, inspect **주간 마감**, including its source week,
-  following planning week, recorded activities and unresolved stored sessions.
-- Check the acknowledgement and press **주간 마감 확인**. This saves only a
-  closeout record. It does not complete/skip workouts, change existing plans,
-  create a review, reserve generation usage, or call AI.
-- Sunday's closed week becomes available in the review picker. Generating its
-  review remains a separate explicit action. Generating/updating the following
-  week's plan remains another explicit action under the shared quota.
-- On Monday, the same source dates become the ordinary completed previous week.
-  Its saved review ID/revision can inform the now-current plan. Completed past
-  weeks do not require a closeout acknowledgement before reviewing them.
+- Save any optional weekly feedback before generating or refreshing the review.
+  The selected review must cover the week immediately before the plan and match
+  its latest inputs.
+- On Sunday, review the current week after the last run. Once the review is
+  saved, confirm **주간 마감**. Closing the week records the acknowledgement
+  without generating a plan or consuming generation quota.
+- Use the third step to generate next week's plan. On Monday the same review
+  covers the previous week, and the third step prepares the remaining current
+  week. Once the review is current, weekday planning can proceed without closeout.
 
 The existing date-sensitive plan invalidation remains in force: a calendar
 rollover can require checking an existing plan against current conditions and
@@ -52,11 +49,9 @@ Two fingerprints serve different purposes:
   race goals. Reconciliation can make a review stale while the acknowledgement
   remains current; actual evidence changes invalidate both.
 
-A late activity, changed goal or new/edited feedback can make the acknowledgement
-outdated. On Sunday, the user must explicitly refresh it before generating a
-review or a next-week plan. The generation path stops before reserving usage.
-Once the week is calendar-complete, the regular explicit review-update path
-remains available. Stored reviews and plans are retained with stale warnings.
+When new evidence makes the review stale, save an updated review first. If the
+Sunday acknowledgement is also stale, confirm it again before requesting the
+plan. Existing reviews and plans stay available while the inputs are refreshed.
 
 For current-week planning, execution/review evidence remains the previous week.
 For next-week planning after Sunday closeout, it uses the closed current week.
@@ -80,6 +75,8 @@ review when the selected closed-week review is stale.
   Sunday snapshots and review/provenance selection.
 - `20261019010000_stable_week_closeout_revisions.sql` separates acknowledgement
   from operational matching metadata while preserving historical review hashes.
+- `20261130000000_review_before_week_closeout.sql` allows Sunday review generation
+  before closeout and requires a saved, current review when confirming the week.
 
 The migrations were applied to the configured development Supabase project.
 They add input-revision dependencies, so old plans can be marked outdated. This

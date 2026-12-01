@@ -82,6 +82,7 @@ test("closed-week history includes the just-finished week without shifting curre
   );
 });
 test("review selection keeps current-plan evidence on the previous week and next-week evidence on the explicitly closed week", async () => {
+  let hasCloseout = true;
   const db = {
     from: () => ({
       select() {
@@ -94,10 +95,10 @@ test("review selection keeps current-plan evidence on the previous week and next
         return this;
       },
       maybeSingle: async () => ({
-        data: {
+        data: hasCloseout ? {
           closed_at: "2026-10-18T18:00:00Z",
           snapshot_revision: "a".repeat(32),
-        },
+        } : null,
         error: null,
       }),
     }),
@@ -107,17 +108,20 @@ test("review selection keeps current-plan evidence on the previous week and next
   })("lib/training/closeout-storage.ts").reviewSelection;
   const now = new Date("2026-10-18T21:00:00Z");
   assert.equal(
-    (await select("owner", zone, undefined, true, now)).period.startsOn,
+    (await select("owner", zone, undefined, "closed", now)).period.startsOn,
     "2026-10-12",
   );
   assert.equal(
-    (await select("owner", zone, undefined, false, now)).period.startsOn,
+    (await select("owner", zone, undefined, "previous", now)).period.startsOn,
     "2026-10-05",
   );
   assert.equal(
-    (await select("owner", zone, "2026-10-05", true, now)).period.startsOn,
+    (await select("owner", zone, "2026-10-05", "closed", now)).period.startsOn,
     "2026-10-05",
   );
+  hasCloseout = false;
+  assert.equal((await select("owner", zone, undefined, "review", now)).period.startsOn, "2026-10-12");
+  assert.equal((await select("owner", zone, undefined, "closed", now)).period.startsOn, "2026-10-05");
 });
 test("closeout API denies anonymous/other-owner access and rejects malformed, unconfirmed and injected input before storage", async () => {
   let calls = 0;
@@ -204,7 +208,7 @@ test("closeout API denies anonymous/other-owner access and rejects malformed, un
   assert.equal(ok.status, 200);
   assert.equal(calls, 1);
 });
-test("an outdated Sunday closeout stops review generation before any reservation or inference", async () => {
+test("an outdated Sunday closeout allows reusing a fresh review without inference", async () => {
   let inference = 0,
     reserved = 0;
   const service = typescriptLoader({
@@ -214,13 +218,13 @@ test("an outdated Sunday closeout stops review generation before any reservation
       },
     },
     "./review-storage": {
-      readReview: async () => ({ closeout: { fresh: false } }),
+      readReview: async () => ({ closeout: { fresh: false }, review: { fresh: true } }),
       reserveReview: () => {
         reserved++;
       },
     },
   })("lib/training/review-service.ts");
-  await assert.rejects(service.generateReview("owner"), /closeout_changed/);
+  assert.equal((await service.generateReview("owner")).review.fresh, true);
   assert.equal(inference, 0);
   assert.equal(reserved, 0);
 });

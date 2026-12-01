@@ -9,12 +9,12 @@ export async function reviewSelection(
   userId: string,
   timezone: string,
   start?: string | null,
-  allowCurrent = true,
+  mode: "review" | "closed" | "previous" = "review",
   now = new Date(),
 ) {
   const current = runningPeriod(timezone, "current", now);
   let closed: { closed_at: string; snapshot_revision: string } | null = null;
-  if (allowCurrent && current.today === current.end) {
+  if (mode !== "previous" && current.today === current.end) {
     const { data, error } = await getSupabaseAdmin()
       .from("training_week_closeouts")
       .select("closed_at,snapshot_revision")
@@ -26,9 +26,10 @@ export async function reviewSelection(
     if (error) throw new ReviewError("review_storage");
     closed = data;
   }
-  const latest = reviewPeriod(timezone, undefined, now, !!closed);
+  const includeSunday = mode === "review" || !!closed;
+  const latest = reviewPeriod(timezone, undefined, now, includeSunday);
   return {
-    period: reviewPeriod(timezone, start, now, !!closed),
+    period: reviewPeriod(timezone, start, now, includeSunday),
     latestStartsOn: latest.startsOn,
     closeout: closed,
   };
@@ -60,7 +61,7 @@ export async function closeWeek(
     .abortSignal(timeout());
   if (error)
     throw new Error(
-      error.message.includes("closeout_changed")
+      error.message.includes("review_required") ? "review_required" : error.message.includes("closeout_changed")
         ? "closeout_changed"
         : error.message.includes("closeout_period")
           ? "closeout_period"
